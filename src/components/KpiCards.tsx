@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { kpis, services } from '../data/mockData'
+import { kpis } from '../data/mockData'
+import { serviceGraph } from '../data/serviceGraph'
 import { statusOrder, statusStyles } from '../lib/status'
 
 interface KpiCardProps {
@@ -43,14 +44,14 @@ function StatusChip({ tone, children }: { tone: 'affected' | 'root-cause'; child
 export function KpiCards() {
   const counts = statusOrder.map((status) => ({
     status,
-    count: services.filter((s) => s.status === status).length,
+    count: serviceGraph.services.filter((s) => s.status === status).length,
   }))
 
   return (
     <div className="grid gap-4 sm:grid-cols-3 lg:gap-5">
       <KpiCard
         label="Services"
-        value={String(kpis.services)}
+        value={String(serviceGraph.services.length)}
         footer={
           <ul className="flex flex-wrap gap-x-3 gap-y-1">
             {counts.map(({ status, count }) => (

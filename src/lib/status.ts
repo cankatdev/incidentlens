@@ -1,4 +1,4 @@
-import type { ServiceStatus } from '../data/mockData'
+import type { ServiceStatus } from '../data/serviceGraph'
 
 interface StatusStyle {
   label: string
@@ -38,3 +38,11 @@ export const statusStyles: Record<ServiceStatus, StatusStyle> = {
 }
 
 export const statusOrder: ServiceStatus[] = ['healthy', 'affected', 'root-cause']
+
+/** Edge/connector color for a status; healthy connections stay recessive. */
+export const connectorColor = (status: ServiceStatus) =>
+  status === 'healthy' ? '#3a4152' : statusStyles[status].color
+
+export function formatLatency(ms: number) {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`
+}

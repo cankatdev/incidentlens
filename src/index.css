@@ -39,34 +39,46 @@
   }
 }
 
-@keyframes flow {
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-@keyframes halo {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .edge-flow {
-    animation: flow 1.2s linear infinite;
-  }
-
-  .root-halo {
-    animation: halo 2.4s ease-in-out infinite;
-  }
-}
-
 /* Thin, unobtrusive scrollbars for scrollable panels */
 * {
   scrollbar-width: thin;
   scrollbar-color: #2e3442 transparent;
+}
+
+/* React Flow theme overrides (dark) */
+.incidentlens-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: #232836;
+  --xy-node-border-radius: 12px;
+  --xy-controls-button-background-color: #161a22;
+  --xy-controls-button-background-color-hover: #1d222c;
+  --xy-controls-button-color: #9aa1ae;
+  --xy-controls-button-color-hover: #e7e9ee;
+  --xy-controls-button-border-color: #222733;
+  --xy-controls-box-shadow: 0 4px 16px -4px rgb(0 0 0 / 0.5);
+  --xy-attribution-background-color: transparent;
+}
+
+.incidentlens-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid #222733;
+  border-radius: 8px;
+}
+
+.incidentlens-flow .react-flow__attribution a {
+  color: #6a7180;
+}
+
+/* Custom nodes draw their own chrome */
+.incidentlens-flow .react-flow__node-service {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .incidentlens-flow .react-flow__edge.animated path {
+    animation: none;
+  }
 }

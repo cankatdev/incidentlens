@@ -1,8 +1,7 @@
-import { rootCause, services, timeline } from '../data/mockData'
+import { rootCause, timeline } from '../data/mockData'
+import { serviceById } from '../data/serviceGraph'
 import { statusStyles } from '../lib/status'
 import { Panel } from './Panel'
-
-const statusById = new Map(services.map((s) => [s.id, s.status]))
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -37,7 +36,7 @@ export function RootCausePanel() {
                 <span className={`size-2 rounded-full ${root.dot}`} aria-hidden />
                 Root cause
               </span>
-              <span className="font-mono text-xs text-ink-muted">{rootCause.serviceId}</span>
+              <span className="text-xs text-ink-muted">{serviceById.get(rootCause.serviceId)?.name}</span>
             </div>
             <p className="mt-2 text-[15px] font-semibold text-ink">{rootCause.title}</p>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{rootCause.summary}</p>
@@ -65,7 +64,7 @@ export function RootCausePanel() {
           <SectionLabel>Impact propagation</SectionLabel>
           <ol className="flex flex-col">
             {rootCause.propagation.map((id, i) => {
-              const s = statusStyles[statusById.get(id) ?? 'healthy']
+              const s = statusStyles[serviceById.get(id)?.status ?? 'healthy']
               const last = i === rootCause.propagation.length - 1
               return (
                 <li key={id} className="flex gap-3">
@@ -74,7 +73,7 @@ export function RootCausePanel() {
                     {!last && <span className="my-1 w-px flex-1 bg-line-strong" aria-hidden />}
                   </div>
                   <div className={`flex flex-1 items-center justify-between gap-2 ${last ? '' : 'pb-3'}`}>
-                    <span className="font-mono text-[13px] text-ink">{id}</span>
+                    <span className="text-[13px] font-medium text-ink">{serviceById.get(id)?.name ?? id}</span>
                     <span className={`text-[11px] ${s.text}`}>{s.label}</span>
                   </div>
                 </li>

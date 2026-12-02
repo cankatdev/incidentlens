@@ -1,0 +1,72 @@
+{
+  "services": [
+    {
+      "id": "gateway",
+      "name": "Gateway",
+      "kind": "gateway",
+      "description": "Edge routing, TLS termination and rate limiting",
+      "status": "affected",
+      "latencyMs": 842,
+      "errorRate": 7.6,
+      "lane": 0
+    },
+    {
+      "id": "auth",
+      "name": "Auth",
+      "kind": "auth",
+      "description": "Token validation and session management",
+      "status": "healthy",
+      "latencyMs": 38,
+      "errorRate": 0.1,
+      "lane": -1
+    },
+    {
+      "id": "api",
+      "name": "API",
+      "kind": "api",
+      "description": "Core business API for orders and payments",
+      "status": "affected",
+      "latencyMs": 811,
+      "errorRate": 7.9,
+      "lane": 0
+    },
+    {
+      "id": "cache",
+      "name": "Cache",
+      "kind": "cache",
+      "description": "Redis read-through cache",
+      "status": "healthy",
+      "latencyMs": 2,
+      "errorRate": 0,
+      "lane": -1
+    },
+    {
+      "id": "queue",
+      "name": "Queue",
+      "kind": "queue",
+      "description": "Async job and event delivery",
+      "status": "affected",
+      "latencyMs": 2950,
+      "errorRate": 4.3,
+      "lane": 1
+    },
+    {
+      "id": "database",
+      "name": "Database",
+      "kind": "database",
+      "description": "PostgreSQL primary",
+      "status": "root-cause",
+      "latencyMs": 4180,
+      "errorRate": 21.2,
+      "lane": 0
+    }
+  ],
+  "dependencies": [
+    { "id": "gateway-auth", "source": "gateway", "target": "auth", "type": "calls" },
+    { "id": "gateway-api", "source": "gateway", "target": "api", "type": "calls" },
+    { "id": "api-cache", "source": "api", "target": "cache", "type": "calls" },
+    { "id": "api-database", "source": "api", "target": "database", "type": "calls" },
+    { "id": "api-queue", "source": "api", "target": "queue", "type": "calls" },
+    { "id": "queue-database", "source": "queue", "target": "database", "type": "writes" }
+  ]
+}
