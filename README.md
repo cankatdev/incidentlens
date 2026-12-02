@@ -7,6 +7,15 @@
 > [!NOTE]
 > **All data is simulated.** The services, metrics, incidents and reports are produced by a deterministic engine running in your browser. IncidentLens does not connect to, monitor or change any real system, and it makes no network requests at runtime.
 
+## Table of Contents
+
+- [What it does](#what-it-does)
+- [Quick start](#quick-start)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Limitations](#limitations)
+
 ## What it does
 
 - **Service map.** Six services (Gateway, Auth, API, Cache, Queue, Database) and their dependencies, drawn as an interactive graph. Each node shows status, p95 latency and error rate. Impacted edges animate; you can drag nodes, zoom, and click a service for details.
