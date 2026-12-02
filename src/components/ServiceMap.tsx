@@ -169,7 +169,7 @@ export function ServiceMap() {
       actions={<SimulationControls />}
       className="flex-1"
     >
-      <div className="relative h-[440px] flex-1 overflow-hidden rounded-b-xl sm:h-[480px] xl:h-auto xl:min-h-[500px]">
+      <div className="relative h-[440px] flex-auto overflow-hidden rounded-b-xl sm:h-[480px] xl:h-auto xl:min-h-[500px]">
         <div className="absolute inset-0">
           <ReactFlow
             nodes={displayNodes}
@@ -184,7 +184,7 @@ export function ServiceMap() {
             edgesFocusable={false}
             fitView
             fitViewOptions={{ padding: 0.2 }}
-            minZoom={0.4}
+            minZoom={0.25}
             maxZoom={1.75}
             forceColorMode="dark"
             className="incidentlens-flow"

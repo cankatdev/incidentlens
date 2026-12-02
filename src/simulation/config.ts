@@ -34,8 +34,6 @@ export const slo = {
   availability: 99.9,
 }
 
-/** Requests per second offered at the gateway; successful throughput drops with errors. */
-const OFFERED_RPS = 1250
 /** The user-facing entry point whose metrics drive KPIs and charts. */
 export const ENTRY_SERVICE_ID = 'gateway'
 
@@ -46,11 +44,24 @@ export interface ChartMetric {
   unit: string
   decimals: number
   higherIsWorse: boolean
+  /** Compare to baseline as a ratio, or in percentage points (for percentages near 100). */
+  deltaMode: 'relative' | 'points'
   threshold?: { value: number; label: string }
   select: (frame: SimulationFrame) => number
+  /** y-axis range for the given values. */
+  domain: (values: number[]) => [number, number]
 }
 
 const entry = (frame: SimulationFrame) => frame.services[ENTRY_SERVICE_ID]
+
+/** Rounds `max` up to a "nice" axis bound (1, 2, 2.5 or 5 × 10^n per quarter). */
+export function niceCeil(max: number, steps = 4): number {
+  const rough = Math.max(max, 1e-9) / steps
+  const mag = 10 ** Math.floor(Math.log10(rough))
+  const norm = rough / mag
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag
+  return Math.ceil(max / step) * step
+}
 
 export const chartMetrics: ChartMetric[] = [
   {
@@ -60,26 +71,34 @@ export const chartMetrics: ChartMetric[] = [
     unit: ' ms',
     decimals: 0,
     higherIsWorse: true,
+    deltaMode: 'relative',
     threshold: { value: slo.latencyMs, label: `SLO ${slo.latencyMs} ms` },
     select: (f) => entry(f).latencyMs,
+    domain: (values) => [0, niceCeil(Math.max(...values, slo.latencyMs) * 1.1)],
   },
   {
     id: 'errors',
     title: 'Error rate',
     scope: 'Gateway · 5xx',
     unit: '%',
-    decimals: 1,
+    decimals: 2,
     higherIsWorse: true,
+    deltaMode: 'relative',
     threshold: { value: 1, label: 'Budget 1%' },
     select: (f) => entry(f).errorRate,
+    domain: (values) => [0, niceCeil(Math.max(...values, 1) * 1.1)],
   },
   {
-    id: 'throughput',
-    title: 'Throughput',
+    id: 'availability',
+    title: 'Availability',
     scope: 'Gateway · successful',
-    unit: ' req/s',
-    decimals: 0,
+    unit: '%',
+    decimals: 2,
     higherIsWorse: false,
-    select: (f) => Math.round(OFFERED_RPS * (1 - entry(f).errorRate / 100)),
+    deltaMode: 'points',
+    threshold: { value: slo.availability, label: `Target ${slo.availability}%` },
+    select: (f) => Math.round((100 - entry(f).errorRate) * 100) / 100,
+    // Zoom in on the top of the scale so small drops stay visible.
+    domain: (values) => [Math.max(0, 100 - niceCeil((100 - Math.min(...values, 99.5)) * 1.1)), 100],
   },
 ]

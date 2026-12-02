@@ -48,7 +48,6 @@ export interface Scenario {
   summary: string
   targetServiceId: string
   fault: FaultProfile
-  recommendedActions: readonly string[]
 }
 
 export interface SimulationOptions {

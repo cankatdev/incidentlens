@@ -1,3 +1,7 @@
 export * from './types'
 export { getScenario, scenarios } from './scenarios'
 export { IMPACT_THRESHOLDS, PROPAGATION_WEIGHTS, createRng, faultProgress, isImpacted, simulate } from './simulate'
+export { ANOMALY_SCALES, anomalyScore, rankRootCauses } from './rootCause'
+export type { CandidateVerdict, ObservedMetrics, RootCauseCandidate, RootCauseRanking } from './rootCause'
+export { explainCandidate, suggestFix } from './explain'
+export type { ServiceInfo, ServiceLookup } from './explain'

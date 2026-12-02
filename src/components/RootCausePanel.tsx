@@ -1,23 +1,40 @@
+import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { serviceById, serviceGraph } from '../data/serviceGraph'
-import type { ServiceStatus } from '../engine'
-import { formatLatency, statusStyles } from '../lib/status'
+import { explainCandidate, rankRootCauses, suggestFix } from '../engine'
+import type { CandidateVerdict, RootCauseCandidate, ServiceLookup, ServiceStatus } from '../engine'
+import { statusStyles } from '../lib/status'
 import { useSimulation } from '../simulation/SimulationContext'
 import { ENTRY_SERVICE_ID, clock } from '../simulation/config'
 import { Panel } from './Panel'
 
-function SectionLabel({ children }: { children: string }) {
-  return <h3 className="mb-3 text-[11px] font-medium tracking-wider text-ink-faint uppercase">{children}</h3>
+const lookup: ServiceLookup = (id) => {
+  const s = serviceById.get(id)
+  return { name: s?.name ?? id, kind: s?.kind }
+}
+const nameOf = (id: string) => lookup(id).name
+
+const verdictLabel: Record<CandidateVerdict, string> = {
+  unexplained: 'Unexplained anomaly',
+  explained: 'Symptom',
+  healthy: 'Normal',
 }
 
-const nameOf = (id: string) => serviceById.get(id)?.name ?? id
+function SectionLabel({ children, aside }: { children: string; aside?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h3 className="text-[11px] font-medium tracking-wider text-ink-faint uppercase">{children}</h3>
+      {aside}
+    </div>
+  )
+}
 
 function Shell({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="relative xl:col-start-2 xl:row-span-2 xl:row-start-1">
       <Panel
         title="Root Cause Analysis"
-        subtitle="From simulated metrics and topology"
+        subtitle="Ranked from observed metrics and topology"
         className="xl:absolute xl:inset-0"
         actions={actions}
       >
@@ -48,35 +65,120 @@ function IdleState() {
         <p className="text-sm font-medium text-ink">{scenario.name}</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">{scenario.summary}</p>
         <p className="mt-3 text-xs text-ink-faint">
-          Fault injected into <span className="text-ink-muted">{nameOf(scenario.targetServiceId)}</span>
+          The analysis below only sees metrics; it is not told which service was broken.
         </p>
       </div>
     </Shell>
   )
 }
 
+function ConfidenceBar({ value, tone }: { value: number; tone: 'top' | 'other' }) {
+  return (
+    <div className="h-1 overflow-hidden rounded-full bg-white/5" aria-hidden>
+      <div
+        className={`h-full rounded-full transition-[width] duration-500 ${tone === 'top' ? 'bg-root' : 'bg-ink-faint'}`}
+        style={{ width: `${Math.max(value * 100, value > 0 ? 2 : 0)}%` }}
+      />
+    </div>
+  )
+}
+
+function TopCandidate({ candidate, matches }: { candidate: RootCauseCandidate; matches: boolean }) {
+  const root = statusStyles['root-cause']
+  const fix = suggestFix(candidate, lookup)
+  return (
+    <div className="p-5">
+      <div className={`rounded-lg border ${root.border} ${root.bg} p-4`}>
+        <div className="flex items-center justify-between gap-3">
+          <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase ${root.text}`}>
+            <span className={`size-2 rounded-full ${root.dot}`} aria-hidden />
+            Most likely root cause
+          </span>
+          <span className="text-sm font-semibold text-ink tabular-nums">{Math.round(candidate.confidence * 100)}%</span>
+        </div>
+        <p className="mt-2 text-[15px] font-semibold text-ink">{nameOf(candidate.serviceId)}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{explainCandidate(candidate, lookup)}</p>
+        {fix && (
+          <div className="mt-3 flex gap-2 rounded-md border border-line bg-canvas/50 px-3 py-2.5 text-sm text-ink-muted">
+            <svg viewBox="0 0 16 16" className="mt-0.5 size-3.5 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M10.5 2.5a3 3 0 0 0-3.9 3.9L2.5 10.5a1.4 1.4 0 0 0 2 2l4.1-4.1a3 3 0 0 0 3.9-3.9l-1.8 1.8-1.6-.4-.4-1.6z" />
+            </svg>
+            <span>
+              <span className="font-medium text-ink">Suggested fix: </span>
+              {fix}
+            </span>
+          </div>
+        )}
+        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-faint">
+          {matches ? (
+            <>
+              <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+                <path d="m2.5 6.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Matches the injected fault
+            </>
+          ) : (
+            'Does not match the injected fault yet'
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function CandidateRow({ candidate, rank, state }: { candidate: RootCauseCandidate; rank: number; state: ServiceStatus }) {
+  const s = statusStyles[state]
+  const fix = rank > 1 ? suggestFix(candidate, lookup) : null
+  return (
+    <li className="fade-in py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-3">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-line-strong text-[11px] font-medium text-ink tabular-nums">
+          {rank}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ink">
+              <span className={`size-1.5 shrink-0 rounded-full ${s.dot}`} aria-label={s.label} />
+              {nameOf(candidate.serviceId)}
+              <span className="text-[11px] font-normal text-ink-faint">· {verdictLabel[candidate.verdict]}</span>
+            </span>
+            <span className="text-xs text-ink-muted tabular-nums">{Math.round(candidate.confidence * 100)}%</span>
+          </span>
+          <span className="mt-1.5 block">
+            <ConfidenceBar value={candidate.confidence} tone={rank === 1 ? 'top' : 'other'} />
+          </span>
+        </span>
+      </div>
+      {rank > 1 && (
+        <div className="mt-1.5 pl-8 text-xs leading-relaxed text-ink-faint">
+          <p>{explainCandidate(candidate, lookup)}</p>
+          {fix && <p className="mt-0.5 text-ink-muted">{fix}</p>}
+        </div>
+      )}
+    </li>
+  )
+}
+
 export function RootCausePanel() {
   const { phase, scenario, result, tick, frame } = useSimulation()
+  const ranking = useMemo(() => rankRootCauses(serviceGraph, frame.services), [frame])
   if (phase === 'idle') return <IdleState />
 
   const start = result.faultStartTick
   const elapsed = Math.max(0, tick - start + 1)
-  const root = statusStyles['root-cause']
-  const rootState = frame.services[result.rootCauseId]
-  const rootBaseline = serviceById.get(result.rootCauseId)
+  const top = ranking.candidates[0]
   const reached = result.impactOrder.filter((id) => (result.firstImpactTick[id] ?? Infinity) <= tick)
-  const entryImpact = result.firstImpactTick[ENTRY_SERVICE_ID]
-  const userImpactAfter = entryImpact !== null && entryImpact <= tick ? `${entryImpact - start} min` : '—'
 
-  const events: { tick: number; text: string; tone: ServiceStatus }[] = reached.map((id) =>
-    id === result.rootCauseId
-      ? { tick: result.firstImpactTick[id]!, text: `Fault in ${nameOf(id)}: ${scenario.name.toLowerCase()}`, tone: 'root-cause' }
-      : {
-          tick: result.firstImpactTick[id]!,
-          text: id === ENTRY_SERVICE_ID ? `${nameOf(id)} degraded · users impacted` : `${nameOf(id)} degraded`,
-          tone: 'affected',
-        },
-  )
+  const events: { tick: number; text: string; tone: ServiceStatus }[] = reached.map((id) => ({
+    tick: result.firstImpactTick[id]!,
+    text:
+      id === result.rootCauseId
+        ? `Fault injected into ${nameOf(id)}`
+        : id === ENTRY_SERVICE_ID
+          ? `${nameOf(id)} degraded · users impacted`
+          : `${nameOf(id)} degraded`,
+    tone: id === result.rootCauseId ? 'root-cause' : 'affected',
+  }))
 
   return (
     <Shell
@@ -90,81 +192,19 @@ export function RootCausePanel() {
         </div>
       }
     >
-      {elapsed === 0 ? (
-        <div className="p-5 text-sm text-ink-muted">Injecting fault…</div>
+      {!top ? (
+        <div className="p-5 text-sm text-ink-muted">Collecting signals… no service is degraded yet.</div>
       ) : (
         <>
-          <div className="p-5">
-            <div className={`rounded-lg border ${root.border} ${root.bg} p-4`}>
-              <div className="flex items-center justify-between gap-3">
-                <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase ${root.text}`}>
-                  <span className={`size-2 rounded-full ${root.dot}`} aria-hidden />
-                  Root cause
-                </span>
-                <span className="text-xs text-ink-muted">{nameOf(result.rootCauseId)}</span>
-              </div>
-              <p className="mt-2 text-[15px] font-semibold text-ink">{scenario.name}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{scenario.summary}</p>
-            </div>
-          </div>
+          <TopCandidate candidate={top} matches={top.serviceId === result.rootCauseId} />
 
           <div className="p-5">
-            <SectionLabel>Evidence</SectionLabel>
-            <dl className="grid grid-cols-2 gap-2">
-              {[
-                {
-                  label: `${nameOf(result.rootCauseId)} p95`,
-                  value: formatLatency(rootState.latencyMs),
-                  hint: rootBaseline ? `baseline ${formatLatency(rootBaseline.latencyMs)}` : undefined,
-                },
-                { label: `${nameOf(result.rootCauseId)} errors`, value: `${rootState.errorRate.toFixed(1)}%` },
-                { label: 'Services impacted', value: `${reached.length} of ${serviceGraph.services.length}` },
-                { label: 'Time to user impact', value: userImpactAfter },
-              ].map((item) => (
-                <div key={item.label} className="rounded-lg border border-line bg-panel-raised px-3 py-2.5">
-                  <dt className="text-[11px] text-ink-faint">{item.label}</dt>
-                  <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{item.value}</dd>
-                  {item.hint && <dd className="text-[10px] text-ink-faint">{item.hint}</dd>}
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="p-5">
-            <SectionLabel>Impact propagation</SectionLabel>
-            <ol className="flex flex-col">
-              {reached.map((id, i) => {
-                const s = statusStyles[frame.services[id].status]
-                const isLast = i === reached.length - 1
-                return (
-                  <li key={id} className="fade-in flex gap-3">
-                    <div className="flex flex-col items-center">
-                      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${s.dot}`} aria-hidden />
-                      {!isLast && <span className="my-1 w-px flex-1 bg-line-strong" aria-hidden />}
-                    </div>
-                    <div className={`flex flex-1 items-center justify-between gap-2 ${isLast ? '' : 'pb-3'}`}>
-                      <span className="text-[13px] font-medium text-ink">{nameOf(id)}</span>
-                      <span className="flex items-center gap-2 text-[11px]">
-                        <span className="font-mono text-ink-faint">T+{result.firstImpactTick[id]! - start}</span>
-                        <span className={s.text}>{s.label}</span>
-                      </span>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-
-          <div className="p-5">
-            <SectionLabel>Recommended actions</SectionLabel>
-            <ol className="flex flex-col gap-2.5">
-              {scenario.recommendedActions.map((action, i) => (
-                <li key={action} className="flex gap-3 text-sm text-ink-muted">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-line-strong text-[11px] font-medium text-ink tabular-nums">
-                    {i + 1}
-                  </span>
-                  <span className="leading-5">{action}</span>
-                </li>
+            <SectionLabel aside={<span className="text-[11px] text-ink-faint">from {ranking.affected.length} affected</span>}>
+              Ranked candidates
+            </SectionLabel>
+            <ol className="flex flex-col divide-y divide-line/60">
+              {ranking.candidates.map((c, i) => (
+                <CandidateRow key={c.serviceId} candidate={c} rank={i + 1} state={frame.services[c.serviceId].status} />
               ))}
             </ol>
           </div>
@@ -182,7 +222,7 @@ export function RootCausePanel() {
               <li className="flex items-baseline gap-3 text-sm">
                 <span className="w-10 shrink-0 font-mono text-xs text-ink-faint">{clock(start - 1)}</span>
                 <span className="size-1.5 shrink-0 translate-y-[-1px] rounded-full bg-ink-faint" aria-hidden />
-                <span className="text-ink-muted">Scenario triggered</span>
+                <span className="text-ink-muted">Scenario triggered: {scenario.name}</span>
               </li>
             </ol>
           </div>
