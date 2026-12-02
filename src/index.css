@@ -82,3 +82,35 @@
     animation: none;
   }
 }
+
+@keyframes status-flash {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+.status-flash {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-flash {
+    animation: status-flash 900ms ease-out;
+  }
+
+  .fade-in {
+    animation: fade-in 300ms ease-out;
+  }
+}

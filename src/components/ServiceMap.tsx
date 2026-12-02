@@ -3,11 +3,14 @@ import { Background, BackgroundVariant, Controls, MarkerType, Panel as FlowPanel
 import type { Edge, NodeTypes } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { computeLayers, serviceById, serviceGraph } from '../data/serviceGraph'
-import type { Dependency, ServiceGraph, ServiceStatus } from '../data/serviceGraph'
+import type { Dependency, ServiceGraph } from '../data/serviceGraph'
+import type { ServiceState, ServiceStatus } from '../engine'
 import { connectorColor, formatLatency, statusStyles } from '../lib/status'
+import { useSimulation } from '../simulation/SimulationContext'
 import { Panel } from './Panel'
 import { StatusLegend } from './StatusLegend'
 import { ServiceNodeCard } from './serviceMap/ServiceNodeCard'
+import { SimulationControls } from './serviceMap/SimulationControls'
 import type { ServiceFlowNode } from './serviceMap/ServiceNodeCard'
 
 const COLUMN_GAP = 300
@@ -31,15 +34,15 @@ function buildNodes(graph: ServiceGraph): ServiceFlowNode[] {
       id: service.id,
       type: 'service',
       position: { x: col * COLUMN_GAP, y: (service.lane ?? row - (ids.length - 1) / 2) * ROW_GAP },
-      data: { service, dimmed: false },
+      data: { service, state: { latencyMs: service.latencyMs, errorRate: service.errorRate, status: 'healthy' }, dimmed: false },
     }
   })
 }
 
 /** An edge is impacted only when both ends are; it takes the more severe status. */
-function dependencyStatus(dep: Dependency): ServiceStatus {
-  const a = serviceById.get(dep.source)?.status ?? 'healthy'
-  const b = serviceById.get(dep.target)?.status ?? 'healthy'
+function dependencyStatus(dep: Dependency, states: Record<string, ServiceState>): ServiceStatus {
+  const a = states[dep.source]?.status ?? 'healthy'
+  const b = states[dep.target]?.status ?? 'healthy'
   if (a === 'healthy' || b === 'healthy') return 'healthy'
   return a === 'root-cause' || b === 'root-cause' ? 'root-cause' : 'affected'
 }
@@ -48,10 +51,10 @@ function describeLinks(deps: Dependency[], end: 'source' | 'target') {
   return deps.length ? deps.map((d) => `${serviceById.get(d[end])?.name} (${d.type})`).join(', ') : '—'
 }
 
-function ServiceDetails({ id, onClose }: { id: string; onClose: () => void }) {
+function ServiceDetails({ id, state, onClose }: { id: string; state: ServiceState; onClose: () => void }) {
   const service = serviceById.get(id)
   if (!service) return null
-  const s = statusStyles[service.status]
+  const s = statusStyles[state.status]
   const upstream = serviceGraph.dependencies.filter((d) => d.target === id)
   const downstream = serviceGraph.dependencies.filter((d) => d.source === id)
 
@@ -80,11 +83,11 @@ function ServiceDetails({ id, onClose }: { id: string; onClose: () => void }) {
       <dl className="mt-3 grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-line bg-panel-raised px-2.5 py-2">
           <dt className="text-ink-faint">p95 latency</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{formatLatency(service.latencyMs)}</dd>
+          <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{formatLatency(state.latencyMs)}</dd>
         </div>
         <div className="rounded-lg border border-line bg-panel-raised px-2.5 py-2">
           <dt className="text-ink-faint">Error rate</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{service.errorRate.toFixed(1)}%</dd>
+          <dd className="mt-0.5 text-sm font-medium text-ink tabular-nums">{state.errorRate.toFixed(1)}%</dd>
         </div>
       </dl>
       <dl className="mt-3 space-y-1.5 text-ink-muted">
@@ -102,6 +105,7 @@ function ServiceDetails({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 export function ServiceMap() {
+  const { frame } = useSimulation()
   const initialNodes = useMemo(() => buildNodes(serviceGraph), [])
   const [nodes, , onNodesChange] = useNodesState(initialNodes)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -120,14 +124,18 @@ export function ServiceMap() {
   }, [focusId])
 
   const displayNodes = useMemo(
-    () => nodes.map((n) => ({ ...n, data: { ...n.data, dimmed: focusSet !== null && !focusSet.has(n.id) } })),
-    [nodes, focusSet],
+    () =>
+      nodes.map((n) => ({
+        ...n,
+        data: { ...n.data, state: frame.services[n.id] ?? n.data.state, dimmed: focusSet !== null && !focusSet.has(n.id) },
+      })),
+    [nodes, focusSet, frame],
   )
 
   const edges = useMemo<Edge[]>(
     () =>
       serviceGraph.dependencies.map((dep) => {
-        const status = dependencyStatus(dep)
+        const status = dependencyStatus(dep, frame.services)
         const color = connectorColor(status)
         const impacted = status !== 'healthy'
         const dimmed = focusId !== null && dep.source !== focusId && dep.target !== focusId
@@ -146,19 +154,19 @@ export function ServiceMap() {
             stroke: color,
             strokeWidth: impacted ? 2 : 1.5,
             opacity: dimmed ? 0.2 : 1,
-            transition: 'opacity 200ms',
+            transition: 'opacity 200ms, stroke 500ms',
           },
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
         }
       }),
-    [focusId],
+    [focusId, frame],
   )
 
   return (
     <Panel
       title="Service map"
       subtitle="Drag to rearrange · scroll to zoom · click a service for details"
-      actions={<StatusLegend />}
+      actions={<SimulationControls />}
       className="flex-1"
     >
       <div className="relative h-[440px] flex-1 overflow-hidden rounded-b-xl sm:h-[480px] xl:h-auto xl:min-h-[500px]">
@@ -184,9 +192,12 @@ export function ServiceMap() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
             <Controls showInteractive={false} position="bottom-right" />
+            <FlowPanel position="bottom-left" className="rounded-lg border border-line bg-panel/90 px-3 py-2 backdrop-blur">
+              <StatusLegend />
+            </FlowPanel>
             {selectedId && (
               <FlowPanel position="top-left">
-                <ServiceDetails id={selectedId} onClose={() => setSelectedId(null)} />
+                <ServiceDetails id={selectedId} state={frame.services[selectedId]} onClose={() => setSelectedId(null)} />
               </FlowPanel>
             )}
           </ReactFlow>

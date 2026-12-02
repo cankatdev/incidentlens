@@ -5,9 +5,9 @@
       "name": "Gateway",
       "kind": "gateway",
       "description": "Edge routing, TLS termination and rate limiting",
-      "status": "affected",
-      "latencyMs": 842,
-      "errorRate": 7.6,
+      "status": "healthy",
+      "latencyMs": 185,
+      "errorRate": 0.05,
       "lane": 0
     },
     {
@@ -25,9 +25,9 @@
       "name": "API",
       "kind": "api",
       "description": "Core business API for orders and payments",
-      "status": "affected",
-      "latencyMs": 811,
-      "errorRate": 7.9,
+      "status": "healthy",
+      "latencyMs": 140,
+      "errorRate": 0.05,
       "lane": 0
     },
     {
@@ -37,7 +37,7 @@
       "description": "Redis read-through cache",
       "status": "healthy",
       "latencyMs": 2,
-      "errorRate": 0,
+      "errorRate": 0.0,
       "lane": -1
     },
     {
@@ -45,9 +45,9 @@
       "name": "Queue",
       "kind": "queue",
       "description": "Async job and event delivery",
-      "status": "affected",
-      "latencyMs": 2950,
-      "errorRate": 4.3,
+      "status": "healthy",
+      "latencyMs": 45,
+      "errorRate": 0.1,
       "lane": 1
     },
     {
@@ -55,9 +55,9 @@
       "name": "Database",
       "kind": "database",
       "description": "PostgreSQL primary",
-      "status": "root-cause",
-      "latencyMs": 4180,
-      "errorRate": 21.2,
+      "status": "healthy",
+      "latencyMs": 18,
+      "errorRate": 0.05,
       "lane": 0
     }
   ],
