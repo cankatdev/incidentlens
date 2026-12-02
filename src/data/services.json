@@ -64,7 +64,7 @@
   "dependencies": [
     { "id": "gateway-auth", "source": "gateway", "target": "auth", "type": "calls" },
     { "id": "gateway-api", "source": "gateway", "target": "api", "type": "calls" },
-    { "id": "api-cache", "source": "api", "target": "cache", "type": "calls" },
+    { "id": "api-cache", "source": "api", "target": "cache", "type": "calls", "critical": false },
     { "id": "api-database", "source": "api", "target": "database", "type": "calls" },
     { "id": "api-queue", "source": "api", "target": "queue", "type": "calls" },
     { "id": "queue-database", "source": "queue", "target": "database", "type": "writes" }

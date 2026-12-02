@@ -31,6 +31,8 @@ export interface Dependency {
   source: string
   target: string
   type: DependencyType
+  /** False when the source has a fallback (e.g. a cache). Defaults to true. */
+  critical?: boolean
 }
 
 export interface ServiceGraph {
@@ -62,6 +64,11 @@ function nonNegative(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     throw new Error(`${path} must be a non-negative number`)
   }
+  return value
+}
+
+function bool(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`)
   return value
 }
 
@@ -111,6 +118,7 @@ export function parseServiceGraph(input: unknown): ServiceGraph {
       source,
       target,
       type: oneOf(DEPENDENCY_TYPES, raw.type, `${p}.type`),
+      ...(raw.critical !== undefined && { critical: bool(raw.critical, `${p}.critical`) }),
     }
   })
 
