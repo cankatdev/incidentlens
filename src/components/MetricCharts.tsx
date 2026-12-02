@@ -24,6 +24,7 @@ export function MetricCharts() {
           yDomain={metric.domain(domainFrames.map(metric.select))}
           baselineCount={PRE_TICKS}
           incidentStart={phase === 'idle' ? null : result.faultStartTick}
+          pendingHint={phase === 'idle' ? 'Waiting for an incident' : undefined}
         />
       ))}
     </section>

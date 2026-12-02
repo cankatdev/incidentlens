@@ -13,7 +13,7 @@ import { ServiceNodeCard } from './serviceMap/ServiceNodeCard'
 import { SimulationControls } from './serviceMap/SimulationControls'
 import type { ServiceFlowNode } from './serviceMap/ServiceNodeCard'
 
-const COLUMN_GAP = 300
+const COLUMN_GAP = 264
 const ROW_GAP = 170
 
 const nodeTypes: NodeTypes = { service: ServiceNodeCard }

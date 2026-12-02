@@ -40,7 +40,7 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
 
   return (
     <article
-      className={`flex flex-col rounded-xl border bg-panel p-5 transition-colors ${selected ? 'border-series/50' : 'border-line'}`}
+      className={`flex flex-col rounded-xl border bg-panel p-5 transition-colors duration-200 ${selected ? 'border-series/50' : 'border-line hover:border-line-strong'}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">

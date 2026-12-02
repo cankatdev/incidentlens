@@ -65,7 +65,7 @@ function IdleState() {
         <p className="text-sm font-medium text-ink">{scenario.name}</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">{scenario.summary}</p>
         <p className="mt-3 text-xs text-ink-faint">
-          The analysis below only sees metrics; it is not told which service was broken.
+          Once triggered, the analysis only sees metrics; it is not told which service was broken.
         </p>
       </div>
     </Shell>

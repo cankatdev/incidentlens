@@ -143,7 +143,21 @@ export function PostmortemPage() {
     return (
       <EmptyState
         title="No postmortem yet"
-        body="Run a scenario to the end and a postmortem will be generated from its timeline."
+        body={
+          <>
+            <p>A report is generated from the timeline of the last completed run.</p>
+            <ol className="mt-4 flex flex-col gap-2 text-left text-xs">
+              {['Pick a scenario', 'Run it on the overview until it completes (about 12 seconds)', 'Come back here for the report'].map((step, i) => (
+                <li key={step} className="flex items-center gap-2.5">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-line-strong text-[11px] font-medium text-ink tabular-nums">
+                    {i + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          </>
+        }
         action={
           <a href={hrefFor('scenarios')} className={linkButton}>
             Choose a scenario

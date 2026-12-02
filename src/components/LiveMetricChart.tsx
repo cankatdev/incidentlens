@@ -24,6 +24,8 @@ interface LiveMetricChartProps {
   baselineCount: number
   /** Tick where the incident starts, or null when there is none. */
   incidentStart: number | null
+  /** Shown over the not-yet-simulated part of the chart. */
+  pendingHint?: string
 }
 
 function formatAxis(v: number) {
@@ -68,6 +70,7 @@ export function LiveMetricChart({
   yDomain,
   baselineCount,
   incidentStart,
+  pendingHint,
 }: LiveMetricChartProps) {
   const fmt = makeFormatter(metric)
   const values = data.map((d) => d.value)
@@ -127,6 +130,15 @@ export function LiveMetricChart({
               allowDataOverflow
             />
 
+            {pendingHint && lastTick < tickRange[1] && (
+              <ReferenceArea
+                x1={lastTick}
+                x2={tickRange[1]}
+                fill="transparent"
+                ifOverflow="hidden"
+                label={{ value: pendingHint, position: 'center', fill: '#6a7180', fontSize: 11 }}
+              />
+            )}
             {incidentStart !== null && incidentStart <= lastTick && (
               <ReferenceArea x1={incidentStart} x2={lastTick} fill={ROOT} fillOpacity={0.07} ifOverflow="hidden" />
             )}
