@@ -34,6 +34,9 @@ export const slo = {
   availability: 99.9,
 }
 
+/** Requests per second offered at the entry point (used for impact estimates). */
+export const OFFERED_RPS = 1250
+
 /** The user-facing entry point whose metrics drive KPIs and charts. */
 export const ENTRY_SERVICE_ID = 'gateway'
 

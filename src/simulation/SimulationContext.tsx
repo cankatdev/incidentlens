@@ -7,6 +7,13 @@ import { FAULT_START_TICK, NOISE, PRE_TICKS, SEED, TICK_MS, TOTAL_TICKS } from '
 
 export type Phase = 'idle' | 'running' | 'finished'
 
+/** A run that played to the end; kept for the postmortem until the next run completes. */
+export interface CompletedRun {
+  scenario: Scenario
+  result: SimulationResult
+  completedAt: Date
+}
+
 export interface SimulationState {
   scenario: Scenario
   result: SimulationResult
@@ -16,7 +23,10 @@ export interface SimulationState {
   frame: SimulationFrame
   /** True once any service is degraded at the current tick. */
   incidentActive: boolean
+  completedRun: CompletedRun | null
   selectScenario: (id: ScenarioId) => void
+  /** Selects a scenario and starts it immediately. */
+  run: (id: ScenarioId) => void
   trigger: () => void
   reset: () => void
 }
@@ -27,6 +37,7 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('db-pool-exhausted')
   const [phase, setPhase] = useState<Phase>('idle')
   const [tick, setTick] = useState(PRE_TICKS)
+  const [completedRun, setCompletedRun] = useState<CompletedRun | null>(null)
 
   const scenario = useMemo(() => getScenario(scenarioId), [scenarioId])
   const result = useMemo(
@@ -46,10 +57,13 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     const id = window.setTimeout(() => {
       const next = tick + 1
       setTick(next)
-      if (next >= TOTAL_TICKS) setPhase('finished')
+      if (next >= TOTAL_TICKS) {
+        setPhase('finished')
+        setCompletedRun({ scenario, result, completedAt: new Date() })
+      }
     }, TICK_MS)
     return () => window.clearTimeout(id)
-  }, [phase, tick])
+  }, [phase, tick, scenario, result])
 
   const reset = useCallback(() => {
     setPhase('idle')
@@ -69,12 +83,18 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     [reset],
   )
 
+  const run = useCallback((id: ScenarioId) => {
+    setScenarioId(id)
+    setTick(PRE_TICKS)
+    setPhase('running')
+  }, [])
+
   const frame = result.frames[tick]
   const incidentActive = Object.values(frame.services).some((s) => s.status !== 'healthy')
 
   const value = useMemo<SimulationState>(
-    () => ({ scenario, result, phase, tick, frame, incidentActive, selectScenario, trigger, reset }),
-    [scenario, result, phase, tick, frame, incidentActive, selectScenario, trigger, reset],
+    () => ({ scenario, result, phase, tick, frame, incidentActive, completedRun, selectScenario, run, trigger, reset }),
+    [scenario, result, phase, tick, frame, incidentActive, completedRun, selectScenario, run, trigger, reset],
   )
 
   return <SimulationContext.Provider value={value}>{children}</SimulationContext.Provider>

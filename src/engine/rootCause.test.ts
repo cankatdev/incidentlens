@@ -197,6 +197,11 @@ describe('explanations and fixes', () => {
     expect(text).toContain('Gateway, Api and Queue all depend on it.')
   })
 
+  it('says "both" for exactly two dependents', () => {
+    const cache = rankScenario('cache-outage').candidates[0]
+    expect(explainCandidate(cache, lookup)).toContain('Gateway and Api both depend on it.')
+  })
+
   it('explains secondary candidates by the dependency that accounts for them', () => {
     expect(explainCandidate(byId.api, lookup)).toMatch(/^Api is degraded .*, but Database.* accounts for it\.$/)
     expect(explainCandidate(byId.auth, lookup)).toBe('Auth is a dependency of affected services but its metrics are normal.')

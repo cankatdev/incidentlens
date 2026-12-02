@@ -1,5 +1,13 @@
+import { ROUTES, hrefFor, useRoute } from '../lib/router'
+import type { Route } from '../lib/router'
 import { useSimulation } from '../simulation/SimulationContext'
 import { clock, incidentMeta } from '../simulation/config'
+
+const LABELS: Record<Route, string> = {
+  overview: 'Overview',
+  scenarios: 'Scenarios',
+  postmortem: 'Postmortem',
+}
 
 function LensMark() {
   return (
@@ -12,21 +20,48 @@ function LensMark() {
   )
 }
 
+function Nav() {
+  const route = useRoute()
+  const { completedRun } = useSimulation()
+  return (
+    <nav aria-label="Main" className="flex items-center gap-1 rounded-lg border border-line bg-panel p-1">
+      {ROUTES.map((r) => {
+        const active = r === route
+        return (
+          <a
+            key={r}
+            href={hrefFor(r)}
+            aria-current={active ? 'page' : undefined}
+            className={`relative rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-series ${
+              active ? 'bg-panel-raised text-ink shadow-sm shadow-black/40' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {LABELS[r]}
+            {r === 'postmortem' && completedRun && !active && (
+              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-series" aria-label="report ready" />
+            )}
+          </a>
+        )
+      })}
+    </nav>
+  )
+}
+
 export function TopBar() {
   const { incidentActive, scenario, tick } = useSimulation()
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/85 backdrop-blur">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
+        <a href={hrefFor('overview')} className="flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-series">
           <LensMark />
           <div className="leading-tight">
             <p className="text-[15px] font-semibold tracking-tight text-ink">IncidentLens</p>
             <p className="text-xs text-ink-faint">Interactive Cloud Incident Simulator</p>
           </div>
-        </div>
+        </a>
 
-        <div className="hidden h-8 w-px bg-line md:block" aria-hidden />
+        <Nav />
 
         <div className="flex flex-wrap items-center gap-3" aria-live="polite">
           {incidentActive ? (
@@ -38,7 +73,7 @@ export function TopBar() {
                 </span>
                 Incident detected
               </span>
-              <p className="text-xs text-ink-muted">
+              <p className="hidden text-xs text-ink-muted 2xl:block">
                 <span className="font-mono text-ink">{incidentMeta.id}</span>
                 <span className="mx-2 text-ink-faint">·</span>
                 {scenario.name}
@@ -59,7 +94,7 @@ export function TopBar() {
         </div>
 
         <div className="ml-auto flex items-center gap-4 text-xs text-ink-faint">
-          <span className="hidden sm:inline">{incidentMeta.environment}</span>
+          <span className="hidden lg:inline">{incidentMeta.environment}</span>
           <span>
             Updated <span className="font-mono text-ink-muted">{clock(tick)} UTC</span>
           </span>

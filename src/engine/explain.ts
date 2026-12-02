@@ -23,7 +23,7 @@ export function explainCandidate(c: RootCauseCandidate, lookup: ServiceLookup): 
   const name = lookup(c.serviceId).name
   const dependents = c.affectedDependents.map((id) => lookup(id).name)
   const reach = dependents.length
-    ? ` ${dependents.length === 1 ? `${dependents[0]} depends` : `${list(dependents)} all depend`} on it.`
+    ? ` ${dependents.length === 1 ? `${dependents[0]} depends` : `${list(dependents)} ${dependents.length === 2 ? 'both' : 'all'} depend`} on it.`
     : ''
 
   switch (c.verdict) {
