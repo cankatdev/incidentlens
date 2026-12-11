@@ -1,5 +1,7 @@
 # IncidentLens
 
+https://github.com/user-attachments/assets/6be291bb-e7ec-4500-aa49-cb934a1af487
+
 **An interactive cloud incident simulator.** Pick a failure scenario, trigger it, and watch the degradation spread across a service dependency map in real time. While it spreads, IncidentLens ranks likely root causes from the metrics alone. When the run ends, it generates a structured postmortem.
 
 ![IncidentLens overview during a database connection pool incident](docs/overview.png)
